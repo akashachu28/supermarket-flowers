@@ -210,7 +210,7 @@ export default function LiveDashboardPage() {
   }, [events]);
 
   const lanes = useMemo(
-    () => LANES.map((l) => ({ ...l, info: laneState(events, l.n, acked) })),
+    () => LANES.map((l: { n: number; zone: string }) => ({ ...l, info: laneState(events, l.n, acked) })),
     [events, acked]
   );
   const redLanes = lanes.filter((l) => l.info.light === "red");

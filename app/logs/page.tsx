@@ -203,7 +203,7 @@ export default function LogsPage() {
   const [today, setToday] = useState<Date | null>(null);
 
   // real dates are filled in after mount so server and client markup match
-  useEffect(() => setToday(new Date()), []);
+  useEffect(() => { setTimeout(() => setToday(new Date()), 0); }, []);
 
   const dateLabel = (offset: number, short = false) => {
     if (!today) return offset === 0 ? "Today" : offset === 1 ? "Yesterday" : `${offset} days ago`;
