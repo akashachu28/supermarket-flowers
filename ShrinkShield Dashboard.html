@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShrinkShield Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: store-manager console. Lane lamps on top, cart log left, cart detail right, hourly chart below. */
+:root{
+  --bg:#f3f4f6; --panel:#ffffff; --ink:#14181f; --ink2:#4a5261; --ink3:#7b8494; --line:#e1e4ea;
+  --accent:#0e7c86; --accent-soft:#dff1f2;
+  --ok:#1f8f4e; --ok-soft:#e1f4e8; --warn:#b97300; --warn-soft:#fbefd2; --bad:#d12f2f; --bad-soft:#fbe1e1;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1218; --panel:#171b23; --ink:#e8ebf0; --ink2:#aab2c0; --ink3:#7d8696; --line:#2a303b;
+  --accent:#4cc2cc; --accent-soft:#16363a;
+  --ok:#47c27c; --ok-soft:#14301f; --warn:#e9a93a; --warn-soft:#3a2d12; --bad:#ff6b6b; --bad-soft:#3d1a1a; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1218; --panel:#171b23; --ink:#e8ebf0; --ink2:#aab2c0; --ink3:#7d8696; --line:#2a303b;
+  --accent:#4cc2cc; --accent-soft:#16363a;
+  --ok:#47c27c; --ok-soft:#14301f; --warn:#e9a93a; --warn-soft:#3a2d12; --bad:#ff6b6b; --bad-soft:#3d1a1a; color-scheme:dark;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+.wrap{max-width:1280px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0;font-weight:600;text-wrap:balance}
+.sub{color:var(--ink2);font-size:13px}
+.hdr-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.live{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.live.paused .dot{background:var(--ink3)}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--ink3)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:13px;font-weight:600;margin:0 0 10px;color:var(--ink2);text-transform:none;letter-spacing:.01em}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi .l{font-size:12px;color:var(--ink2)}
+.kpi .v{font-size:26px;font-weight:500;font-family:var(--mono);font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .s{font-size:12px;color:var(--ink3)}
+.kpi.bad .v{color:var(--bad)} .kpi.warn .v{color:var(--warn)} .kpi.ok .v{color:var(--ok)}
+.banner{display:none;align-items:center;gap:10px;background:var(--bad-soft);border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:10px 14px;font-weight:500}
+.banner.on{display:flex}
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.lane{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;gap:14px;align-items:flex-start}
+.lane.red{border-color:var(--bad)}
+.lamp{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ok);box-shadow:inset 0 0 0 4px rgba(255,255,255,.25)}
+.lamp.amber{background:var(--warn)}
+.lamp.red{background:var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(209,47,47,.55)}50%{box-shadow:0 0 0 10px rgba(209,47,47,0)}}
+@media (prefers-reduced-motion:reduce){.lamp.red{animation:none}}
+.lane .nm{font-weight:600}
+.lane .zone{font-size:12px;color:var(--ink3)}
+.lane .st{font-size:13px;margin-top:6px}
+.lane .meta{font-size:12px;color:var(--ink2);margin-top:4px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.lane button{margin-top:8px;font-size:12px;padding:4px 8px}
+.main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.chip{border-radius:999px;padding:4px 12px;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.tscroll{overflow-x:auto;max-height:520px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;color:var(--ink3);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--bg)}
+tbody tr.sel{background:var(--accent-soft)}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.review{background:var(--warn-soft);color:var(--warn)} .pill.alert{background:var(--bad-soft);color:var(--bad)}
+.d-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:10px}
+.d-head .t{font-weight:600;font-size:16px}
+.nums{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.nums div{background:var(--bg);border-radius:8px;padding:8px 10px}
+.nums .l{font-size:12px;color:var(--ink2)}
+.nums .v{font-family:var(--mono);font-size:18px;font-variant-numeric:tabular-nums}
+.gauge{position:relative;height:30px;margin:6px 0 4px}
+.gauge .track{position:absolute;left:0;right:0;top:11px;height:8px;background:var(--bad-soft);border-radius:4px}
+.gauge .rev{position:absolute;top:11px;height:8px;background:var(--warn-soft)}
+.gauge .tol{position:absolute;top:11px;height:8px;background:var(--ok-soft);outline:1px solid var(--ok)}
+.gauge .mk{position:absolute;top:3px;width:4px;height:24px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.gl{display:flex;justify-content:space-between;font-size:11px;color:var(--ink3);font-family:var(--mono)}
+.hint{border-radius:8px;padding:10px 12px;margin:12px 0;font-size:13px}
+.hint.alert{background:var(--bad-soft)} .hint.review{background:var(--warn-soft)} .hint.ok{background:var(--ok-soft)}
+.act{display:flex;gap:8px;margin-top:12px}
+.act .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.set{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.set label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2)}
+.set output{font-family:var(--mono);color:var(--ink)}
+input[type=range]{width:200px;accent-color:var(--accent)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg text{fill:var(--ink3);font-size:11px;font-family:var(--sans)}
+.foot{font-size:12px;color:var(--ink3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ShrinkShield</h1>
+      <div class="sub">Sample Supermarket 04 · 4 weighing lanes · Sample data</div>
+    </div>
+    <div class="hdr-r">
+      <span class="live" id="live"><span class="dot"></span><span id="liveTxt">Live · <span id="clock">19:35</span></span></span>
+      <button id="pauseBtn" type="button">Pause live feed</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" role="alert"><span id="bannerTxt"></span></div>
+
+  <section class="kpis" id="kpis" aria-label="Today's summary"></section>
+
+  <section class="lanes" id="lanes" aria-label="Lane status"></section>
+
+  <div class="main">
+    <section class="card">
+      <h2>Cart log</h2>
+      <div class="tools" id="tools">
+        <button class="chip" data-f="all" aria-pressed="true" type="button">All</button>
+        <button class="chip" data-f="alert" aria-pressed="false" type="button">Alerts</button>
+        <button class="chip" data-f="review" aria-pressed="false" type="button">Review</button>
+        <button class="chip" data-f="ok" aria-pressed="false" type="button">Cleared</button>
+        <select id="laneSel" aria-label="Filter by lane"><option value="0">All lanes</option><option value="1">Lane 1</option><option value="2">Lane 2</option><option value="3">Lane 3</option><option value="4">Lane 4</option></select>
+      </div>
+      <div class="tscroll">
+        <table>
+          <thead><tr><th>Time</th><th>Cart</th><th>Lane</th><th class="n">Expected</th><th class="n">Measured</th><th class="n">Diff</th><th>Status</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card" id="detail" aria-live="polite"></section>
+  </div>
+
+  <section class="card">
+    <h2>Carts per hour today</h2>
+    <div class="legend"><span><i style="background:var(--ok)"></i>Cleared</span><span><i style="background:var(--warn)"></i>Review</span><span><i style="background:var(--bad)"></i>Alert</span></div>
+    <div id="chart"></div>
+  </section>
+  <div class="foot">All weights and receipts are made-up sample data. Net weight is the weighing machine reading minus the empty cart weight.</div>
+</div>
+
+<script>
+const LANES=[{n:1,zone:'Main exit'},{n:2,zone:'Fresh and produce'},{n:3,zone:'Dairy and frozen'},{n:4,zone:'Packaged grocery'}];
+const P=[
+ {id:'rice',name:'Basmati rice 5 kg',g:5000,price:640},{id:'atta',name:'Atta 5 kg',g:5000,price:285},
+ {id:'oil',name:'Sunflower oil 1 L',g:920,price:165},{id:'milk',name:'Milk 1 L',g:1030,price:68},
+ {id:'dal',name:'Toor dal 1 kg',g:1000,price:170},{id:'sugar',name:'Sugar 1 kg',g:1000,price:48},
+ {id:'tea',name:'Tea 250 g',g:270,price:130},{id:'bisc',name:'Biscuits 100 g',g:115,price:20},
+ {id:'noodle',name:'Noodles 70 g',g:78,price:14},{id:'soap',name:'Soap 100 g',g:105,price:42},
+ {id:'shamp',name:'Shampoo 340 ml',g:380,price:260},{id:'paste',name:'Toothpaste 150 g',g:170,price:95},
+ {id:'det',name:'Detergent 1 kg',g:1050,price:210},{id:'eggs',name:'Eggs 12 pack',g:750,price:96},
+ {id:'ketch',name:'Tomato ketchup 500 g',g:540,price:110},{id:'water',name:'Water 1 L',g:1020,price:20},
+ {id:'cola',name:'Cola 2 L',g:2080,price:95},{id:'banana',name:'Bananas 1 kg',g:1000,price:60},
+ {id:'apple',name:'Apples 1 kg',g:1000,price:180},{id:'onion',name:'Onions 1 kg',g:1000,price:40},
+ {id:'potato',name:'Potatoes 2 kg',g:2000,price:70},{id:'curd',name:'Curd 400 g',g:420,price:40},
+ {id:'butter',name:'Butter 100 g',g:105,price:58},{id:'paneer',name:'Paneer 200 g',g:215,price:90},
+ {id:'bread',name:'Bread 400 g',g:410,price:45},{id:'ghee',name:'Ghee 1 L',g:910,price:620}
+];
+const PM=Object.fromEntries(P.map(p=>[p.id,p]));
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const pick=a=>a[Math.floor(rnd()*a.length)];
+let cfg={pct:2,min:40};
+let events=[],nextId=1040,clock=19*60+35,filter='all',laneF=0,selId=null,paused=false;
+const acked={1:0,2:0,3:0,4:0};
+
+function mkEvent(min,kind){
+  const lane=1+Math.floor(rnd()*4);
+  const n=3+Math.floor(rnd()*6),used=new Set(),items=[];
+  while(items.length<n){const p=pick(P);if(used.has(p.id))continue;used.add(p.id);items.push({id:p.id,q:rnd()<.25?2:1});}
+  const expected=items.reduce((s,i)=>s+PM[i.id].g*i.q,0);
+  let delta=Math.round((rnd()-.5)*70);
+  if(kind==='extra'){const p=pick(P.filter(p=>p.g<2100));delta=p.g+Math.round((rnd()-.5)*40);}
+  else if(kind==='missing'){const it=pick(items);delta=-PM[it.id].g+Math.round((rnd()-.5)*40);}
+  else if(kind==='drift'){delta=(rnd()<.5?-1:1)*(110+Math.floor(rnd()*90));}
+  const tare=14200+Math.round((rnd()-.5)*60);
+  return{id:nextId++,rcpt:'R-'+(880000+Math.floor(rnd()*99999)),min,lane,items,expected,delta,tare,measured:expected+delta,resolved:false};
+}
+for(let i=0;i<30;i++){
+  const k=i%9===3?'extra':i%13===6?'missing':i%7===5?'drift':null;
+  events.push(mkEvent(540+Math.round(i*21+rnd()*8),k));
+}
+
+const tolOf=e=>Math.max(cfg.min,e.expected*cfg.pct/100);
+function status(e){const a=Math.abs(e.delta),t=tolOf(e);return a<=t?'ok':a<=t*2.5?'review':'alert';}
+function suspect(e){
+  const a=Math.abs(e.delta);let best=null,bd=1e9;
+  const pool=e.delta>0?P:e.items.map(i=>PM[i.id]);
+  pool.forEach(p=>{const d=Math.abs(p.g-a);if(d<bd){bd=d;best=p;}});
+  return best&&bd<=Math.max(60,best.g*.08)?best:null;
+}
+const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const sg=n=>(n>0?'+':n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('en-IN')+' g';
+const kg=g=>(g/1000).toFixed(2)+' kg';
+const lbl={ok:'Cleared',review:'Review',alert:'Alert'};
+const $=id=>document.getElementById(id);
+
+function laneState(n){
+  const ev=events.filter(e=>e.lane===n).sort((a,b)=>b.id-a.id);
+  const last=ev[0];if(!last)return{c:'ok',last:null,cnt:0,al:0};
+  const s=status(last);
+  let c='ok';
+  if(s==='alert'&&last.id>acked[n])c='red';else if(s==='review'&&last.id>acked[n])c='amber';
+  return{c,last,s,cnt:ev.length,al:ev.filter(e=>status(e)==='alert').length};
+}
+
+function renderKpis(){
+  const c={ok:0,review:0,alert:0};let risk=0;
+  events.forEach(e=>{const s=status(e);c[s]++;if(s!=='ok'&&e.delta>0){const p=suspect(e);if(p)risk+=p.price;}});
+  const t=events.length;
+  $('kpis').innerHTML=
+   `<div class="kpi"><div class="l">Carts checked</div><div class="v">${t}</div><div class="s">since 09:00</div></div>
+    <div class="kpi ok"><div class="l">Cleared</div><div class="v">${c.ok}</div><div class="s">${Math.round(c.ok/t*100)}% of carts</div></div>
+    <div class="kpi warn"><div class="l">In review</div><div class="v">${c.review}</div><div class="s">slightly out of tolerance</div></div>
+    <div class="kpi bad"><div class="l">Alerts</div><div class="v">${c.alert}</div><div class="s">${Math.round(c.alert/t*100)}% of carts</div></div>
+    <div class="kpi"><div class="l">Estimated loss</div><div class="v">₹${risk.toLocaleString('en-IN')}</div><div class="s">likely unscanned items</div></div>`;
+}
+
+function renderLanes(){
+  let reds=[];
+  $('lanes').innerHTML=LANES.map(L=>{
+    const s=laneState(L.n);if(s.c==='red')reds.push(L.n);
+    const txt=s.c==='red'?'Red light on':s.c==='amber'?'Needs review':'All clear';
+    const meta=s.last?`Last cart ${hhmm(s.last.min)} · ${sg(s.last.delta)}`:'No carts yet';
+    return `<div class="lane ${s.c==='red'?'red':''}"><div class="lamp ${s.c==='red'?'red':s.c==='amber'?'amber':''}" aria-hidden="true"></div>
+      <div><div class="nm">Lane ${L.n}</div><div class="zone">${L.zone}</div>
+      <div class="st">${txt}</div><div class="meta">${meta}</div><div class="meta">${s.cnt} carts · ${s.al} alerts</div>
+      ${s.c!=='ok'?`<button type="button" data-ack="${L.n}">Clear light</button>`:''}</div></div>`;}).join('');
+  const b=$('banner');
+  if(reds.length){b.classList.add('on');$('bannerTxt').textContent=`Alert at ${reds.map(n=>'Lane '+n).join(', ')}. Red light is on at the lane. A staff member should check the cart.`;}
+  else b.classList.remove('on');
+}
+
+function renderRows(){
+  const list=events.slice().sort((a,b)=>b.id-a.id).filter(e=>(filter==='all'||status(e)===filter)&&(!laneF||e.lane===laneF));
+  $('rows').innerHTML=list.map(e=>{const s=status(e);
+    return `<tr tabindex="0" data-id="${e.id}" class="${e.id===selId?'sel':''}">
+    <td>${hhmm(e.min)}</td><td>C-${e.id}</td><td>${e.lane}</td><td class="n">${kg(e.expected)}</td><td class="n">${kg(e.measured)}</td>
+    <td class="n">${sg(e.delta)}</td><td><span class="pill ${s}">${lbl[s]}</span>${e.resolved?' ✓':''}</td></tr>`;}).join('')
+    ||'<tr><td colspan="7" class="sub">No carts match these filters.</td></tr>';
+}
+
+function renderDetail(){
+  const e=events.find(x=>x.id===selId);
+  if(!e){$('detail').innerHTML='<h2>Cart detail</h2><div class="sub">Select a cart in the log to compare its receipt with the weight.</div>';return;}
+  const s=status(e),t=tolOf(e),sp=suspect(e);
+  const span=t*5; // gauge covers ±span
+  const pos=v=>Math.max(0,Math.min(100,50+v/span*50));
+  const left=pos(-t),right=pos(t),rl=pos(-t*2.5),rr=pos(t*2.5);
+  let hint;
+  if(s==='ok')hint=`<div class="hint ok">Weight matches the receipt within tolerance. The cart can leave.</div>`;
+  else if(e.delta>0)hint=`<div class="hint ${s}"><b>Cart is ${Math.abs(Math.round(e.delta))} g heavier than the receipt.</b> ${sp?`Closest match: ${sp.name} (${sp.g} g, ₹${sp.price}). It may be unscanned.`:'No single product matches this difference.'}</div>`;
+  else hint=`<div class="hint ${s}"><b>Cart is ${Math.abs(Math.round(e.delta))} g lighter than the receipt.</b> ${sp?`Closest match: ${sp.name} (${sp.g} g) may be on the receipt but not in the cart.`:'No single receipt item matches this difference.'}</div>`;
+  $('detail').innerHTML=`
+   <div class="d-head"><div><div class="t">Cart C-${e.id}</div><div class="sub">Receipt ${e.rcpt} · Lane ${e.lane} · ${hhmm(e.min)}</div></div><span class="pill ${s}">${lbl[s]}</span></div>
+   <div class="nums">
+     <div><div class="l">Expected from receipt</div><div class="v">${kg(e.expected)}</div></div>
+     <div><div class="l">Measured net weight</div><div class="v">${kg(e.measured)}</div></div>
+     <div><div class="l">Difference</div><div class="v">${sg(e.delta)}</div></div>
+     <div><div class="l">Allowed</div><div class="v">± ${Math.round(t)} g</div></div>
+   </div>
+   <div class="gauge" aria-label="Difference against tolerance band"><div class="track"></div>
+     <div class="rev" style="left:${rl}%;width:${rr-rl}%"></div><div class="tol" style="left:${left}%;width:${right-left}%"></div><div class="mk" style="left:${pos(e.delta)}%"></div></div>
+   <div class="gl"><span>−${Math.round(span)} g</span><span>0</span><span>+${Math.round(span)} g</span></div>
+   ${hint}
+   <div class="tscroll" style="max-height:220px"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Unit</th><th class="n">Line</th></tr></thead><tbody>
+   ${e.items.map(i=>{const p=PM[i.id];return `<tr style="cursor:default"><td>${p.name}</td><td class="n">${i.q}</td><td class="n">${p.g} g</td><td class="n">${p.g*i.q} g</td></tr>`;}).join('')}
+   <tr style="cursor:default"><td colspan="3"><b>Total expected</b></td><td class="n"><b>${e.expected} g</b></td></tr></tbody></table></div>
+   <div class="act"><button type="button" class="primary" id="resBtn">${e.resolved?'Reopen':'Mark as checked'}</button></div>`;
+  $('resBtn').onclick=()=>{e.resolved=!e.resolved;renderAll();};
+}
+
+function renderChart(){
+  const hrs=[];for(let h=9;h<=19;h++)hrs.push(h);
+  const data=hrs.map(h=>{const o={h,ok:0,review:0,alert:0};events.filter(e=>Math.floor(e.min/60)===h).forEach(e=>o[status(e)]++);return o;});
+  const W=900,H=200,pl=30,pb=24,pt=8,bw=44;
+  const mx=Math.max(4,...data.map(d=>d.ok+d.review+d.alert));
+  const sy=v=>(H-pb-pt)*v/mx;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Stacked bars of carts per hour by status">`;
+  for(let v=0;v<=mx;v+=Math.ceil(mx/4)){const y=H-pb-sy(v);s+=`<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" style="stroke:var(--line)"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${v}</text>`;}
+  const step=(W-pl)/hrs.length;
+  data.forEach((d,i)=>{
+    const x=pl+i*step+(step-bw)/2;let y=H-pb;
+    [['ok','--ok'],['review','--warn'],['alert','--bad']].forEach(([k,c])=>{
+      const h=sy(d[k]);if(h>0){y-=h;s+=`<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(0,h-2)}" rx="3" style="fill:var(${c})"><title>${String(d.h).padStart(2,'0')}:00 ${k}: ${d[k]}</title></rect>`;}});
+    s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${String(d.h).padStart(2,'0')}:00</text>`;
+  });
+  $('chart').innerHTML=s+'</svg>';
+}
+
+function renderAll(){renderKpis();renderLanes();renderRows();renderDetail();renderChart();$('clock').textContent=hhmm(clock);}
+
+document.addEventListener('click',ev=>{
+  const a=ev.target.closest('[data-ack]');if(a){const n=+a.dataset.ack;acked[n]=Math.max(...events.filter(e=>e.lane===n).map(e=>e.id),0);renderAll();return;}
+  const r=ev.target.closest('tbody tr[data-id]');if(r){selId=+r.dataset.id;renderAll();}
+  const c=ev.target.closest('.chip');if(c){filter=c.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c));renderRows();}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'){const r=ev.target.closest('tbody tr[data-id]');if(r){selId=+r.dataset.id;renderAll();}}});
+$('laneSel').onchange=e=>{laneF=+e.target.value;renderRows();};
+$('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'Resume live feed':'Pause live feed';$('live').classList.toggle('paused',paused);$('liveTxt').firstChild.textContent=(paused?'Paused':'Live')+' · ';};
+
+setInterval(()=>{
+  if(paused)return;
+  clock+=1+Math.floor(Math.random()*2);
+  if(clock>=20*60)clock=19*60+59;
+  const r=Math.random();
+  events.push(mkEvent(clock,r<.15?'extra':r<.22?'missing':r<.3?'drift':null));
+  renderAll();
+},6000);
+
+selId=events.slice().sort((a,b)=>b.id-a.id).find(e=>status(e)==='alert').id;
+renderAll();
+</script>
+</body>
+</html>
