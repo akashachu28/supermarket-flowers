@@ -50,7 +50,7 @@ function buildHistory(): LogEvent[] {
         r < extraP ? "extra" : r < extraP + missingP ? "missing" : r < extraP + missingP + driftP ? "drift" : null;
       id += 1;
       out.push({ ...createEvent(id, min, kind, rng), day });
-      min += 4 + Math.floor(rng() * 6);
+      min += 3 + Math.floor(rng() * 4);
     }
   }
   return out;

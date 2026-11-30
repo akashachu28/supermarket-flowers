@@ -139,10 +139,13 @@ export function createInitialEvents(): CartEvent[] {
   const rnd = createRng(11);
   const events: CartEvent[] = [];
   let id = 1040;
-  for (let i = 0; i < 30; i++) {
-    const kind: Kind =
-      i % 9 === 3 ? "extra" : i % 13 === 6 ? "missing" : i % 7 === 5 ? "drift" : null;
-    events.push(createEvent(id++, 540 + Math.round(i * 21 + rnd() * 8), kind, rnd));
+  let min = 9 * 60;
+  const end = 19 * 60 + 35;
+  while (min <= end) {
+    const r = rnd();
+    const kind: Kind = r < 0.15 ? "extra" : r < 0.22 ? "missing" : r < 0.3 ? "drift" : null;
+    events.push(createEvent(id++, min, kind, rnd));
+    min += 3 + Math.floor(rnd() * 4);
   }
   return events;
 }
